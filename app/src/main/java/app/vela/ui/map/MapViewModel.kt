@@ -1583,17 +1583,21 @@ class MapViewModel @Inject constructor(
             _state.update { it.copy(suggestions = emptyList(), querySuggestions = emptyList(), localSuggestions = emptyList()) }
             return
         }
-        // Match the user's OWN history + lists FIRST, synchronous, no network, so these land
-        // instantly (and are the only thing that shows offline). Independent of the debounced
-        // Google fetch below, which appends behind them.
-        _state.update { it.copy(localSuggestions = localMatches(term)) }
         // Google is asked from `suggestMinChars` characters (dial, default 2) only.
-        if (term.length < SuggestDials.minChars()) {
-            _state.update { it.copy(suggestions = emptyList(), querySuggestions = emptyList()) }
-            return
-        }
+        val askGoogle = term.length >= SuggestDials.minChars()
+        if (!askGoogle) _state.update { it.copy(suggestions = emptyList(), querySuggestions = emptyList()) }
+        val typedAt = android.os.SystemClock.uptimeMillis()
+        val recentPlaces = _state.value.recentPlaces
+        val contactsOn = app.vela.ui.ContactsSearch.enabled.value
         suggestJob = viewModelScope.launch {
-            delay(SuggestDials.debounceMs()) // only fire once typing pauses (dial `suggestDebounceMs`)
+            // The user's own history, lists and contacts lead, with no network, so they are the
+            // only rows offline. They are matched on a worker: this runs for every key typed, and
+            // saved places and lists run to thousands of rows, which must never hold up the keys.
+            val local = withContext(Dispatchers.Default) { localMatches(term, recentPlaces, contactsOn) }
+            _state.update { if (it.query.trim() == term) it.copy(localSuggestions = local) else it }
+            if (!askGoogle) return@launch
+            // Only fire once typing pauses (dial `suggestDebounceMs`), counted from the key.
+            delay((SuggestDials.debounceMs() - (android.os.SystemClock.uptimeMillis() - typedAt)).coerceAtLeast(0L))
             val near = plausibleBias(mapCenter) ?: plausibleBias(_state.value.myLocation) // suggestions near the viewport, like search
             val vp0 = viewport
             val spanM0 = vp0?.let { LatLng(it[0], it[1]).distanceTo(LatLng(it[2], it[1])) }
@@ -1765,10 +1769,15 @@ class MapViewModel @Inject constructor(
         "${p.name.lowercase()}|${(p.location.lat * 2e4).toInt()},${(p.location.lng * 2e4).toInt()}"
 
     /** Substring-match the typed [term] against the user's recents (searches + viewed places) and
-     *  saved lists (issue #180): no network, so it's instant and works offline. Recent SEARCHES
-     *  lead (that's what "search your history" most means), then places, deduped and capped so the
-     *  network suggestions still get room below. */
-    private fun localMatches(term: String): List<LocalSuggestion> {
+     *  saved lists (issue #180): no network, so it works offline. Recent SEARCHES lead (that's
+     *  what "search your history" most means), then places, deduped and capped so the network
+     *  suggestions still get room below. Safe off the main thread: [recentPlaces] and
+     *  [contactsOn] are read by the caller, and the stores are. */
+    private fun localMatches(
+        term: String,
+        recentPlaces: List<RecentPlace> = _state.value.recentPlaces,
+        contactsOn: Boolean = app.vela.ui.ContactsSearch.enabled.value,
+    ): List<LocalSuggestion> {
         val t = term.lowercase()
         val out = ArrayList<LocalSuggestion>()
 
@@ -1781,7 +1790,7 @@ class MapViewModel @Inject constructor(
         // CONTACTS with a saved postal address (issue #243, opt-in toggle, matched on-device
         // against the in-memory cache). Picking one searches the ADDRESS like any typed query —
         // that string reaches the geocoder; the contact list itself never leaves the phone.
-        if (app.vela.ui.ContactsSearch.enabled.value) {
+        if (contactsOn) {
             app.vela.data.ContactAddresses.matches(t).forEach {
                 out.add(
                     LocalSuggestion(
@@ -1800,7 +1809,7 @@ class MapViewModel @Inject constructor(
             out.add(LocalSuggestion(kind, p.name, p.address, place = p, removable = removable))
         }
         // Recently-VIEWED places (history) first, then saved-list places, then the saved shortlist.
-        _state.value.recentPlaces.forEach { addPlace(LocalSuggestion.Kind.RECENT_PLACE, it.place.toPlace(), removable = true) }
+        recentPlaces.forEach { addPlace(LocalSuggestion.Kind.RECENT_PLACE, it.place.toPlace(), removable = true) }
         listStore.lists().flatMap { it.places }.forEach { addPlace(LocalSuggestion.Kind.SAVED_PLACE, it.toPlace(), removable = false) }
         savedStore.saved().forEach { addPlace(LocalSuggestion.Kind.SAVED_PLACE, it.toPlace(), removable = false) }
 
@@ -2390,6 +2399,8 @@ class MapViewModel @Inject constructor(
     // panning to another area returns results THERE, not back at your GPS location. Falls back to GPS
     // before the map has settled a center.
     fun search() {
+        // Enter ends the typing, intents included: the suggestions still out for it are dropped.
+        suggestJob?.cancel()
         val q = _state.value.query.trim()
         val near = plausibleBias(mapCenter) ?: plausibleBias(_state.value.myLocation)
         if (handleQueryIntent(q, near)) return

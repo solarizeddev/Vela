@@ -52,9 +52,17 @@ class SavedPlaceStore @Inject constructor(
     // or the getOrDefault(empty) wipes the data on the next write (see PlaceListStore).
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun saved(): List<SavedPlace> =
-        runCatching { json.decodeFromString<List<SavedPlace>>(prefs.getString(KEY, "[]") ?: "[]") }
+    // The decoded places for the stored string they came from. An imported set runs to thousands
+    // of places, and the search page matches against them on every key typed.
+    @Volatile private var decoded: Pair<String, List<SavedPlace>>? = null
+
+    fun saved(): List<SavedPlace> {
+        val raw = prefs.getString(KEY, "[]") ?: "[]"
+        decoded?.let { (from, places) -> if (from == raw) return places }
+        return runCatching { json.decodeFromString<List<SavedPlace>>(raw) }
+            .onSuccess { decoded = raw to it }
             .getOrDefault(emptyList())
+    }
 
     /** Toggle [place]; returns true if it is now saved. */
     fun toggle(place: SavedPlace): Boolean {

@@ -10,9 +10,8 @@ import androidx.core.content.ContextCompat
  * On-device contact → postal-address lookup for search suggestions (issue #243). The whole set of
  * address-bearing contacts is loaded ONCE into memory (they're rare — most contacts carry no postal
  * row — so this is dozens of entries, not thousands) and the per-keystroke match runs against that
- * cache: the search page's local suggestions are computed synchronously on the main thread, and a
- * ContactsProvider binder query per keystroke would be exactly the blocking-IPC-in-composition class
- * of jank the Settings voice-engine list already hit. Load/reload happens off the main thread (VM
+ * cache: the search page's local suggestions are matched on every keystroke, and a ContactsProvider
+ * binder query each time would hold up typing. Load/reload happens off the main thread (VM
  * init + the Settings toggle flipping on). Nothing here ever leaves the phone; picking a suggestion
  * searches the ADDRESS string like any typed query.
  */

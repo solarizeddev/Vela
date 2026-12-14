@@ -6648,9 +6648,10 @@ when the feature ids match. Two requests at most.
   cursor's place in the text and is always the text's length (`SuggestPb`): Google suggests for
   the text up to the cursor, so a shorter one suggests for the wrong words. It goes out once typing has
   paused for `suggestDebounceMs` (320 ms, 150 to 1,500) and only from `suggestMinChars`
-  characters (2, 2 to 5) (`SuggestDials`). A newer keystroke cancels a pending one, and so does
-  a search of any kind (`runSearch`, a typed coordinate or a Google Maps address included), so a
-  late reply cannot fill the rows of a query already answered. Local
+  characters (2, 2 to 5) (`SuggestDials`). The pause is counted from the keystroke. A newer
+  keystroke cancels a pending one, and so does a search of any kind (Enter, a query intent,
+  `runSearch`, a typed coordinate or a Google Maps address included), so a late reply cannot fill
+  the rows of a query already answered. Local
   suggestions start at 2 characters whatever the dial says. A row without a location
   runs as a search, and so does a row of kind 2 (search) or 3 (chain) with no feature id
   (`SuggestParser`, `suggestPaths.kind`): its location is a town's center and its title is the
@@ -6685,8 +6686,9 @@ when the feature ids match. Two requests at most.
   `trailingTown` does not apply here). The rule runs inside `MapDataSource.suggest`, so the
   phone's suggestions, the car's search and every other caller get it.
 - Local suggestions (recent queries and places, saved and list places, opted-in contacts) are
-  computed synchronously per keystroke and are all that shows offline. Contacts load into
-  memory once. They dedupe against network rows by name plus coarse location, and by feature id.
+  matched per keystroke on a worker thread, never the main thread, and are all that shows
+  offline. The stores keep their decoded saved places and lists until the stored text changes,
+  and contacts load into memory once. They dedupe against network rows by name plus coarse location, and by feature id.
 - Every row except a contact has a fill-in arrow.
 - The search page lists these rows only while the box holds text (`SearchGates.typedRows`).
   With the box empty it is the entry page: Home and Work, the pinned routes and places, then the
