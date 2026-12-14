@@ -5181,6 +5181,8 @@ screen. `FullPagesHideMapTest` lists them. While it is:
   and the route pieces' slides go on, and a pending piece swaps at once, since nothing on a hidden
   map can flash.
 - The overview does not refit, and the bare map's dot is not moved.
+- No Google places are fetched for the view (5.1, Both mode): the fan-out is held and runs when
+  the map shows.
 - No feature query runs on the main thread. Each would wait for the capped frame and hold up
   everything on that thread, typing in the search box included. The overlay gate does not probe,
   the OSM fill-in (`osmFillIn`) skips until the first idle after the map shows, and the open
@@ -5910,6 +5912,9 @@ Sacramento under `hl=it`, 849 drew as `default` by category and 87 by type.
 #### Both mode
 
 The fan-out waits until the view has been still for `ambientBothSettleMs` (1.5 s, 5.4).
+While a page hides the map (4.7b) no fan-out starts, one under way is dropped, and the view is
+fetched once the map shows. In Google and Both modes the fan-out and its painting ran while the
+search page was open and held up typing; with Vela data alone there is no fan-out.
 Google wins a twin: its point is the storefront and its rank comes from review counts.
 `hideOpenTwins` is debounced (400 ms and 2 s after an upload, camera still for
 `TWIN_PASS_STILL_MS`, 700); a pass costs 80 to 190 ms in Manhattan on a Pixel 4a.

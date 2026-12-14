@@ -739,14 +739,14 @@ Each says what a check would look at. Take one off the list when it has been see
 
 #### Search, places and links
 
-- Typing in the search box keeps up while the map is hidden behind the search page: the OSM
-  fill-in and the open places' twin pass make no feature query on a hidden map, and the matching
-  against your own history, lists and contacts runs on a worker (SPEC 4.7b, A hidden map; 5.6).
-  Not run on a phone; nothing here could build it. Check with a downloaded region: start the app
-  cold, open search within a few seconds and type fast. Every key should show as typed, and a
-  main-thread trace should show no `queryRenderedFeatures` while the page is open. Then close
-  search and look for open place pins doubled by their Google copy, which would mean the twin
-  pass did not run again.
+- Typing in the search box keeps up in Google and Both places modes: no Google places are fetched
+  or painted while a page covers the map, the OSM fill-in and the open places' twin pass make no
+  feature query on a hidden map, and the matching against your own history, lists and contacts
+  runs on a worker (SPEC 4.7b, A hidden map; 5.1, Both mode; 5.6). The freeze was seen on a Pixel
+  in Both mode with a downloaded region and was gone with Vela data alone; the fix itself has not
+  been run on a phone. Check in Both mode: pan, stop, open search at once and type fast. Every key
+  should show as typed. Then close search: Google's places for the view should load, and no open
+  place pin should be doubled by its Google copy.
 
 - Closing a place opened from a list of results returns to the results' view (#1003,
   `ResultCamera`): in portrait, beside the landscape side panel, and with a D-pad.

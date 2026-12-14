@@ -9982,6 +9982,25 @@ class MapViewModel @Inject constructor(
         }
     }
 
+    // A page covers the map (the search page, a Settings page): no Google places are fetched or
+    // painted for a view nobody sees. The fan-out is the app's largest allocation burst, and each
+    // partial repaints the map from the main thread, which held up typing in the search box. A
+    // fetch under way is dropped, and the view is fetched again the moment the map shows.
+    private var ambientHeld = false
+
+    init {
+        viewModelScope.launch {
+            androidx.compose.runtime.snapshotFlow { MapHidden.now }.distinctUntilChanged().collect { hidden ->
+                if (hidden) {
+                    if (ambientJob?.isActive == true) { ambientJob?.cancel(); ambientHeld = true }
+                } else if (ambientHeld) {
+                    ambientHeld = false
+                    refreshAmbientForCurrentView()
+                }
+            }
+        }
+    }
+
     /**
      * Ambient Google POIs: on a bare, zoomed-in browse map, fetch the prominent Google places for
      * the visible area and show them as category dots — so Google-only spots (not in the OSM
@@ -9992,6 +10011,7 @@ class MapViewModel @Inject constructor(
      * OR zoom change.
      */
     private fun maybeLoadAmbientPois(center: LatLng, zoom: Double, viewRadiusMeters: Double = 0.0, settled: Boolean = false) {
+        if (MapHidden.now) { ambientJob?.cancel(); ambientHeld = true; return } // fetched when the map shows
         val s = _state.value
         // "Both" places setting with the open layer covering the view: Google is a top-up, not the
         // paint, so nothing (not even the cache) goes on the map until the view has properly
