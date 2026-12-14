@@ -471,6 +471,17 @@ class GoogleMapsDataSource @Inject constructor(
         app.vela.core.data.AlongRouteDetour.fetch(http, route, places)
     }
 
+    /** What an unexpected reply is, for a log line that must not carry its text. */
+    private fun bodyKind(raw: String): String {
+        val head = raw.trimStart().take(16).lowercase()
+        return when {
+            head.startsWith(")]}'") -> "json"
+            head.startsWith("<!doctype") || head.startsWith("<html") -> "html"
+            head.isEmpty() -> "empty"
+            else -> "other"
+        }
+    }
+
     /**
      * Google's own autocomplete (see [SuggestParser]) for the typed suggestions. Not the
      * calibrated search endpoint: that one ranks a partial address by prominence over the
@@ -495,10 +506,11 @@ class GoogleMapsDataSource @Inject constructor(
         }
         val parsed = SuggestParser.parse(raw, cal.suggestPaths)
         // One line per keystroke pause, like VelaUpdate/VelaWeb: what the autocomplete answered,
-        // and the head of the body when it answered nothing (a consent page, a block, a reshape).
-        // The typed text itself stays out of the system log.
+        // and when it answered nothing, the body's size and kind (a consent page, a block, a
+        // reshape). Never the body's text: the reply repeats the typed text, which stays out of the
+        // system log.
         android.util.Log.i("VelaSuggest", "${query.length} chars, span $span → ${parsed.places.size} places, ${parsed.queries.size} queries" +
-            if (parsed.places.isEmpty() && parsed.queries.isEmpty()) " body[${raw.length}]=${raw.take(120).replace('\n', ' ')}" else "")
+            if (parsed.places.isEmpty() && parsed.queries.isEmpty()) " body[${raw.length}] ${bodyKind(raw)}" else "")
         diag.record("suggest", "\"$query\" near ${at.lat},${at.lng} span $span → ${parsed.places.size} places, ${parsed.queries.size} queries", url)
         // A chain's branches near the view lead its far ones, which Google fills from around the
         // requesting address (SuggestNearFirst).
