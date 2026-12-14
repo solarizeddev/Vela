@@ -743,10 +743,10 @@ Each says what a check would look at. Take one off the list when it has been see
   or painted while a page covers the map, the OSM fill-in and the open places' twin pass make no
   feature query on a hidden map, and the matching against your own history, lists and contacts
   runs on a worker (SPEC 4.7b, A hidden map; 5.1, Both mode; 5.6). The freeze was seen on a Pixel
-  in Both mode with a downloaded region and was gone with Vela data alone; the fix itself has not
-  been run on a phone. Check in Both mode: pan, stop, open search at once and type fast. Every key
-  should show as typed. Then close search: Google's places for the view should load, and no open
-  place pin should be doubled by its Google copy.
+  in Both mode with a downloaded region and was gone with Vela data alone. A build with the fix
+  typed smoothly in Both mode on a phone. Not yet checked: Google mode on Wi-Fi (the neighbor
+  prefetch), and that closing search brings Google's places for the view back with no open place
+  pin doubled by its Google copy.
 
 - Closing a place opened from a list of results returns to the results' view (#1003,
   `ResultCamera`): in portrait, beside the landscape side panel, and with a D-pad.

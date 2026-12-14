@@ -5912,9 +5912,9 @@ Sacramento under `hl=it`, 849 drew as `default` by category and 87 by type.
 #### Both mode
 
 The fan-out waits until the view has been still for `ambientBothSettleMs` (1.5 s, 5.4).
-While a page hides the map (4.7b) no fan-out starts, one under way is dropped, and the view is
-fetched once the map shows. In Google and Both modes the fan-out and its painting ran while the
-search page was open and held up typing; with Vela data alone there is no fan-out.
+While a page hides the map (4.7b) no fan-out or neighbor prefetch starts, one under way is
+dropped, and the view is fetched once the map shows. This keeps the fan-out's allocation burst and
+the map repaints for its partials from holding up typing in the search box.
 Google wins a twin: its point is the storefront and its rank comes from review counts.
 `hideOpenTwins` is debounced (400 ms and 2 s after an upload, camera still for
 `TWIN_PASS_STILL_MS`, 700); a pass costs 80 to 190 ms in Manhattan on a Pixel 4a.

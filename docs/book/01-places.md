@@ -406,10 +406,10 @@ identical requests and the small camera shift of opening a place would otherwise
 of these is a dial the remote settings can change within a clamped range
 ([SPEC 5.4](../../SPEC.md#54-google-ambient-ranking)).
 
-Nothing is asked while a page covers the map, such as the search page or Settings. A fetch under
-way is dropped and the view is asked for once the map shows. The fan-out is the app's largest
-allocation burst, and each batch it paints is main-thread work; run behind the search page, it
-held up typing in Google and Both modes.
+Nothing is asked while a page covers the map, such as the search page or Settings, and the
+neighbor prefetch stops. A fetch under way is dropped and the view is asked for once the map
+shows. The fan-out is the app's largest allocation burst, and each batch it hands the map is
+redrawn on the main thread, so run behind the search page it would hold up typing.
 
 The fan-out runs at most four of its searches at a time. Each reply parses into a JSON tree of
 about 30 MB in a dense area; unbounded, a fresh launch on a Pixel 9 held about 400 MB of them.

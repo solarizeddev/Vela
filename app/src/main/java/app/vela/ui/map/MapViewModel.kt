@@ -9975,6 +9975,7 @@ class MapViewModel @Inject constructor(
                 delay(app.vela.core.util.Jitter.around(700)) // spread the extra load; a real pan cancels via ambientJob's own churn
                 val cur = _state.value
                 if (cur.navigating || cur.replaying || cur.results.isNotEmpty() || cur.selected != null) return@launch
+                if (MapHidden.now) return@launch // a page covers the map: no fan-out behind it
                 if (cachedAmbientNear(n) != null) continue
                 val res = runCatching { dataSource.nearbyPlaces(n, span) }.getOrNull() ?: continue
                 if (res.isNotEmpty()) cacheAmbient(n, span, res)
@@ -9983,15 +9984,16 @@ class MapViewModel @Inject constructor(
     }
 
     // A page covers the map (the search page, a Settings page): no Google places are fetched or
-    // painted for a view nobody sees. The fan-out is the app's largest allocation burst, and each
-    // partial repaints the map from the main thread, which held up typing in the search box. A
-    // fetch under way is dropped, and the view is fetched again the moment the map shows.
+    // painted for a view nobody sees, so the fan-out's allocation burst and the map repaints for
+    // its partials cannot hold up typing in the search box. A fetch under way and the neighbor
+    // prefetch are dropped, and the view is fetched again the moment the map shows.
     private var ambientHeld = false
 
     init {
         viewModelScope.launch {
             androidx.compose.runtime.snapshotFlow { MapHidden.now }.distinctUntilChanged().collect { hidden ->
                 if (hidden) {
+                    prefetchJob?.cancel()
                     if (ambientJob?.isActive == true) { ambientJob?.cancel(); ambientHeld = true }
                 } else if (ambientHeld) {
                     ambientHeld = false
@@ -10011,7 +10013,7 @@ class MapViewModel @Inject constructor(
      * OR zoom change.
      */
     private fun maybeLoadAmbientPois(center: LatLng, zoom: Double, viewRadiusMeters: Double = 0.0, settled: Boolean = false) {
-        if (MapHidden.now) { ambientJob?.cancel(); ambientHeld = true; return } // fetched when the map shows
+        if (MapHidden.now) { ambientJob?.cancel(); prefetchJob?.cancel(); ambientHeld = true; return } // fetched when the map shows
         val s = _state.value
         // "Both" places setting with the open layer covering the view: Google is a top-up, not the
         // paint, so nothing (not even the cache) goes on the map until the view has properly
