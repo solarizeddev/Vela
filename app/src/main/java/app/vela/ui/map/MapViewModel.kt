@@ -1771,8 +1771,8 @@ class MapViewModel @Inject constructor(
     /** Substring-match the typed [term] against the user's recents (searches + viewed places) and
      *  saved lists (issue #180): no network, so it works offline. Recent SEARCHES lead (that's
      *  what "search your history" most means), then places, deduped and capped so the network
-     *  suggestions still get room below. Safe off the main thread: [recentPlaces] and
-     *  [contactsOn] are read by the caller, and the stores are. */
+     *  suggestions still get room below. Runs off the main thread: the caller reads
+     *  [recentPlaces] and [contactsOn] there, and the stores are thread-safe. */
     private fun localMatches(
         term: String,
         recentPlaces: List<RecentPlace> = _state.value.recentPlaces,

@@ -474,7 +474,8 @@ Three rules also take the places' kinds (their icon groups):
 Google's copy wins a twin: its coordinate is the storefront and its rank comes from reviews.
 The fan-out waits until the view has settled for 1.5 s (`ambientBothSettleMs`). The twin pass
 (`hideOpenTwins`) runs 400 ms and 2 s after each upload, once the map has been still for
-`TWIN_PASS_STILL_MS` (700 ms). It compares the archive icons rendered on screen with the Google
+`TWIN_PASS_STILL_MS` (700 ms). While a page hides the map it waits, looking again every second,
+since its queries would hold the main thread for the hidden map's one frame a second. It compares the archive icons rendered on screen with the Google
 places drawn, and hides an archive pin when:
 
 - its normalized name equals a Google place's within `DEDUPE_SAME_NAME_M` (150 m), or

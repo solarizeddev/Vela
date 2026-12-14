@@ -823,6 +823,9 @@ private val ambientRedo2 = arrayOfNulls<Runnable>(1) // ... and the late one
 private val lastCameraMoveMs = longArrayOf(0L)
 private val lastMapFrameMs = longArrayOf(0L) // uptime of the last frame the map finished drawing
 private const val TWIN_PASS_STILL_MS = 700L
+
+/** How often a twin pass held back by a hidden map looks again. It queries nothing until it runs. */
+private const val TWIN_PASS_HIDDEN_RETRY_MS = 1_000L
 /** Free-drive look-ahead (speed x 5 m) time constant: slow on purpose, see the free-drive ticker. */
 private const val FOLLOW_JUMP_M = 1000.0
 private const val FREE_LOOKAHEAD_TAU_S = 2.5f
@@ -7595,6 +7598,9 @@ private fun osmFillIn(map: MapLibreMap, style: Style) {
     // nothing to test and THROTTLE it otherwise: once per 2.5 s at most, and only after the camera
     // has moved a fifth of the screen or changed zoom by 0.4. Idle fires after every tile load too.
     if ((style.getLayer("poi_r1") as? SymbolLayer)?.visibility?.value == Property.NONE) return
+    // Hidden, the map draws one frame a second and each query would hold the main thread until that
+    // frame. The first idle after it shows runs the pass: the throttle below has not moved.
+    if (MapHidden.now) return
     val cam = map.cameraPosition
     val now = android.os.SystemClock.elapsedRealtime()
     val tgt = cam.target
@@ -11615,7 +11621,14 @@ private fun applyData(
             val pois = ambientPois
             fun pass() { if (lastAppliedAmbient === pois && style.isFullyLoaded && flightDepth[0] == 0) hideOpenTwins(map, style, pois, ambientClosedNow) { id -> openPlaceClosedCb(id) } }
             // Still moving: try again once the map has settled (a newer list cancels this).
+            // Hidden (the search page, a Settings page): the map draws one frame a second and each
+            // query would hold the main thread until that frame, so the pass waits until it shows.
             fun stillOrLater(slot: Array<Runnable?>, self: Runnable): Boolean {
+                if (MapHidden.now) {
+                    slot[0] = self
+                    ambientRedoHandler.postDelayed(self, TWIN_PASS_HIDDEN_RETRY_MS)
+                    return false
+                }
                 val sinceMove = android.os.SystemClock.uptimeMillis() - lastCameraMoveMs[0]
                 if (sinceMove >= TWIN_PASS_STILL_MS) return true
                 slot[0] = self

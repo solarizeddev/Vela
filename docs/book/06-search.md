@@ -91,8 +91,7 @@ Thresholds not listed here are in [SPEC section 5.6](../../SPEC.md#56-search-and
 
 1. Under two characters everything clears.
 2. `localMatches()` matches the text against your own data with no network, on a worker thread,
-   so saved places and lists of thousands of rows never hold up the typed keys. The rows land
-   within a frame or two.
+   so saved places and lists of thousands of rows never hold up the typed keys.
 3. Under `suggestMinChars` characters (2) it stops there. Otherwise it waits
    `suggestDebounceMs` (320 ms) from the keystroke, and a newer keystroke cancels the pending one. Both are remote
    dials, clamped to 2 to 5 characters and 150 to 1,500 ms ([chapter 7](07-talking-to-google.md)).

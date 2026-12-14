@@ -5181,6 +5181,11 @@ screen. `FullPagesHideMapTest` lists them. While it is:
   and the route pieces' slides go on, and a pending piece swaps at once, since nothing on a hidden
   map can flash.
 - The overview does not refit, and the bare map's dot is not moved.
+- No feature query runs on the main thread. Each would wait for the capped frame and hold up
+  everything on that thread, typing in the search box included. The overlay gate does not probe,
+  the OSM fill-in (`osmFillIn`) skips until the first idle after the map shows, and the open
+  places' twin pass (`hideOpenTwins`) looks again every second (`TWIN_PASS_HIDDEN_RETRY_MS`) and
+  runs once the map shows, unless a newer places list has replaced it.
 
 While a car screen is up the map goes further: the map screen is not composed at all, so neither
 the map nor its loops run, and a card stands in (`CarPhoneMap`, 10.6).
@@ -6686,8 +6691,7 @@ when the feature ids match. Two requests at most.
   `trailingTown` does not apply here). The rule runs inside `MapDataSource.suggest`, so the
   phone's suggestions, the car's search and every other caller get it.
 - Local suggestions (recent queries and places, saved and list places, opted-in contacts) are
-  matched per keystroke on a worker thread, never the main thread, and are all that shows
-  offline. The stores keep their decoded saved places and lists until the stored text changes,
+  matched per keystroke on a worker thread and are all that shows offline. The stores keep their decoded saved places and lists until the stored text changes,
   and contacts load into memory once. They dedupe against network rows by name plus coarse location, and by feature id.
 - Every row except a contact has a fill-in arrow.
 - The search page lists these rows only while the box holds text (`SearchGates.typedRows`).
